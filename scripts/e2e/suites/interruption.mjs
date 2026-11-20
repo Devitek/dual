@@ -2,9 +2,9 @@
  * Interruptions d'un enregistrement vidéo (#243). Deux chemins de perte connus :
  *  1. Android refuse de démarrer la composition hors délai de grâce : rendu
  *     reproductible en forçant le délai à 0 (astuce de @the40n8, #244) : INT-06 ;
- *  2. le processus meurt PENDANT la composition : perte silencieuse, couverte
- *     par la reprise automatique (#261). INT-03 / INT-04 sont KNOWN d'ici là ;
- *     la récupération manuelle des bruts (#244) est INT-07.
+ *  2. le processus meurt PENDANT la composition : reprise automatique au
+ *     lancement suivant (#261), couverte par INT-03 et INT-04.
+ *  La récupération manuelle des bruts (#244) est INT-07.
  */
 const RECORD_MS = 20000; // assez long pour que la composition dure quelques secondes
 
@@ -65,7 +65,6 @@ export default {
       id: 'INT-03',
       title: 'Arrêt normal puis arrêt forcé pendant la composition : vidéo reprise au lancement suivant',
       refs: ['#243', '#261'],
-      known: { issue: '#261', reason: 'pas de reprise automatique des compositions interrompues' },
       async run(t) {
         await recordThen(t, RECORD_MS);
         const stop = await t.dev.stopRecording();
@@ -82,7 +81,6 @@ export default {
       id: 'INT-04',
       title: 'Accueil puis arrêt forcé pendant la composition : vidéo reprise au lancement suivant',
       refs: ['#243', '#261'],
-      known: { issue: '#261', reason: 'pas de reprise automatique des compositions interrompues' },
       async run(t) {
         await recordThen(t, RECORD_MS);
         const leave = t.dev.deviceNowMs();
