@@ -208,7 +208,9 @@
     "fpsUnsupported": "60 ips non supporté ici — retour à 30.",
     "speedUnsupported": "Vitesse de capture non supportée — retour au réglage précédent.",
     "locationDenied": "Permission de localisation refusée — le géotag reste désactivé.",
-    "noCamera": "Aucune caméra disponible."
+    "noCamera": "Aucune caméra disponible.",
+    "resumeRecovered": "Vidéo interrompue récupérée",
+    "resumeFallback": "Reprise impossible : originaux sauvegardés"
   },
   "intro": {
     "onboardTitle": "Bienvenue sur TwinLens",
