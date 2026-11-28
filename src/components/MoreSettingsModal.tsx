@@ -448,7 +448,7 @@ export function MoreSettingsModal(props: MoreSettingsModalProps): React.ReactEle
         <View style={styles.rowTexts}>
           <Text style={styles.rowLabel}>{t('settings.recoverTitle')}</Text>
           <Text style={styles.desc}>{t('settings.recoverDesc')}</Text>
-          <Text style={styles.desc}>
+          <Text style={styles.desc} testID="more-recover-status">
             {interrupted.length === 0
               ? t('settings.recoverNone')
               : t('settings.recoverFound', { count: interrupted.length, size: formatBytes(interruptedSize) })}
