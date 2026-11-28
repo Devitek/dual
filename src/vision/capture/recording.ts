@@ -82,9 +82,12 @@ function commitRecordingIfDone(ctx: CaptureContext): void {
       } catch (error) {
         // Repli : la composition a échoué, on sauvegarde les deux originaux
         // plutôt que de perdre la vidéo (ils restaient orphelins dans le cache).
-        removePendingComposition(journalId);
+        // L'entrée du journal n'est retirée qu'une fois les deux originaux en
+        // galerie : si la sauvegarde échoue, la reprise au lancement suivant
+        // s'en charge.
         const primaryUri = await ctx.persist(primaryPath);
         const secondaryUri = await ctx.persist(secondaryPath!);
+        removePendingComposition(journalId);
         ctx.pushCapture({ kind: 'video', primaryUri, secondaryUri, createdAt: Date.now(), durationMs });
         ctx.notify(
           'error',

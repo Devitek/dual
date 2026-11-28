@@ -32,6 +32,8 @@ export interface JournalEntry {
   params: VideoComposeOptions;
   attempts: number;
   createdAt: number;
+  /** Repli sur les originaux : le brut principal est déjà en galerie (ne pas le doubler). */
+  primarySaved?: boolean;
 }
 
 /** Dépendances injectables (tests). */
@@ -69,7 +71,8 @@ function isValidEntry(e: unknown): e is JournalEntry {
     typeof r.params === 'object' &&
     r.params != null &&
     typeof r.attempts === 'number' &&
-    typeof r.createdAt === 'number'
+    typeof r.createdAt === 'number' &&
+    (r.primarySaved === undefined || typeof r.primarySaved === 'boolean')
   );
 }
 
@@ -209,6 +212,20 @@ function incrementAttempts(id: string, jDeps: PendingDeps): void {
   }
 }
 
+/** Note que le brut principal est en galerie (repli partiel : seul le secondaire reste à sauver). */
+function markPrimarySaved(id: string, jDeps: PendingDeps): void {
+  try {
+    const entries = readEntries(jDeps);
+    const entry = entries.find((e) => e.id === id);
+    if (entry != null) {
+      entry.primarySaved = true;
+      writeEntries(entries, jDeps);
+    }
+  } catch {
+    // Sans gravité : au pire, le principal sera sauvegardé une seconde fois.
+  }
+}
+
 /**
  * Reprend les compositions interrompues par la mort du process (#261).
  *
@@ -244,7 +261,12 @@ export async function resumePendingCompositions(deps: ResumeDeps): Promise<Resum
     // Garde-fou anti-boucle : trop de tentatives, repli sur les originaux.
     if (entry.attempts >= MAX_RETRIES) {
       try {
-        await deps.persist(toFileUri(entry.primaryPath));
+        // Le principal peut déjà être en galerie (repli précédent interrompu
+        // après lui) : ne pas le sauvegarder une seconde fois.
+        if (entry.primarySaved !== true) {
+          await deps.persist(toFileUri(entry.primaryPath));
+          markPrimarySaved(entry.id, jDeps);
+        }
         await deps.persist(toFileUri(entry.secondaryPath));
         result.fallback += 1;
       } catch {

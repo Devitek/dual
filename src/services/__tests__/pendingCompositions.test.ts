@@ -320,6 +320,31 @@ describe('resumePendingCompositions', () => {
     expect(calls.discarded).toEqual([]);
   });
 
+  it('repli partiel (secondaire en échec) : le principal n’est pas sauvegardé deux fois', async () => {
+    const journal = journalWith('OLD', { attempts: MAX_RETRIES });
+    const { resumeDeps, calls } = fakeResumeDeps('NEW', journal);
+    const secondaryUri = `file://${SECONDARY}`;
+    let failSecondary = true;
+    resumeDeps.persist = jest.fn(async (uri: string) => {
+      if (uri === secondaryUri && failSecondary) throw new Error('MediaStore');
+      calls.persisted.push(uri);
+    });
+
+    // 1er lancement : principal sauvegardé, secondaire en échec, l'entrée reste.
+    const first = await resumePendingCompositions(resumeDeps);
+    expect(first).toEqual({ resumed: 0, fallback: 0, skipped: 1 });
+    expect(readPendingCompositions(resumeDeps.journal)[0]?.primarySaved).toBe(true);
+    expect(calls.discarded).toEqual([]);
+
+    // 2e lancement : seul le secondaire est sauvegardé, puis l'entrée est retirée.
+    failSecondary = false;
+    const second = await resumePendingCompositions(resumeDeps);
+    expect(second).toEqual({ resumed: 0, fallback: 1, skipped: 0 });
+    expect(calls.persisted).toEqual([`file://${PRIMARY}`, secondaryUri]);
+    expect(readPendingCompositions(resumeDeps.journal)).toHaveLength(0);
+    expect(calls.discarded).toEqual([[PRIMARY, SECONDARY]]);
+  });
+
   it('journal vide : rien à faire', async () => {
     const { resumeDeps } = fakeResumeDeps('NEW', null);
     const result = await resumePendingCompositions(resumeDeps);
