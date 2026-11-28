@@ -208,7 +208,9 @@
     "fpsUnsupported": "60 fps não suportado aqui — voltando para 30.",
     "speedUnsupported": "Velocidade de captura não suportada — voltando à configuração anterior.",
     "locationDenied": "Permissão de localização negada — a geolocalização permanece desativada.",
-    "noCamera": "Nenhuma câmera disponível."
+    "noCamera": "Nenhuma câmera disponível.",
+    "resumeRecovered": "Vídeo interrompido recuperado",
+    "resumeFallback": "Não foi possível retomar o vídeo: originais salvos"
   },
   "intro": {
     "onboardTitle": "Bem-vindo ao TwinLens",
