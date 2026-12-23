@@ -9,10 +9,14 @@
 //
 // Les fichiers de la session en cours sont exclus : la galerie de session peut
 // encore les référencer, et un enregistrement en attente de composition aussi.
+//
+// #261 : les bruts référencés par le journal des compositions en attente sont
+// également exclus, pour éviter les doublons avec la reprise automatique.
 import { Directory, File, Paths } from 'expo-file-system';
 import { saveToLibraryAsync } from 'expo-media-library/legacy';
 
 import { getSessionStartedAt } from '../utils/sessionStart';
+import { getPendingRawUris } from './pendingCompositions';
 
 const RAW_RECORDING_PATTERN = /^VisionCamera_.*\.mp4$/i;
 
@@ -35,12 +39,15 @@ export interface RecoveryDeps {
   save: (uri: string) => Promise<void>;
   /** Début de la session en cours (repère posé au démarrage), ou null s'il manque. */
   sessionStartedAt: number | null;
+  /** URIs des bruts gérés par le journal des compositions en attente (#261). */
+  excludeUris?: Set<string>;
 }
 
 const defaultDeps = (): RecoveryDeps => ({
   listCache: () => Paths.cache.list(),
   save: (uri) => saveToLibraryAsync(uri),
   sessionStartedAt: getSessionStartedAt(),
+  excludeUris: getPendingRawUris(),
 });
 
 /**
@@ -49,9 +56,12 @@ const defaultDeps = (): RecoveryDeps => ({
  * Ne lève jamais : renvoie une liste vide en cas d'erreur d'accès au cache.
  * Sans repère de session, renvoie une liste vide : impossible de distinguer
  * les fichiers de la session en cours, on ne touche à rien.
+ *
+ * #261 : les bruts référencés par le journal des compositions en attente sont
+ * exclus (la reprise automatique s'en charge).
  */
 export function findInterruptedRecordings(deps: RecoveryDeps = defaultDeps()): InterruptedRecording[] {
-  const { sessionStartedAt } = deps;
+  const { sessionStartedAt, excludeUris } = deps;
   if (sessionStartedAt == null) return [];
   let entries: (Directory | File)[];
   try {
@@ -67,6 +77,8 @@ export function findInterruptedRecordings(deps: RecoveryDeps = defaultDeps()): I
       const modifiedAt = entry.modificationTime ?? null;
       if (size <= 0) continue;
       if (modifiedAt != null && modifiedAt >= sessionStartedAt) continue;
+      // #261 : ne pas proposer les bruts que la reprise automatique va composer.
+      if (excludeUris != null && excludeUris.has(entry.uri)) continue;
       found.push({ uri: entry.uri, name: entry.name, size, modifiedAt });
     } catch {
       // Fichier disparu entre le listing et la lecture : on l'ignore.

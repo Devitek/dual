@@ -17,6 +17,7 @@ import { Accelerometer } from 'expo-sensors';
 // l'exécution. On importe l'API legacy (voie officielle recommandée).
 import { saveToLibraryAsync } from 'expo-media-library/legacy';
 import * as MediaLibrary from 'expo-media-library';
+import { File, Paths } from 'expo-file-system';
 
 import { getFileSize, toFileUri } from '../utils/fileSystem';
 import { recordError } from '../utils/crashJournal';
@@ -31,6 +32,10 @@ import type {
 } from '../services/pipComposer';
 import { writeGpsToJpeg, type GpsCoords } from '../services/exifGps';
 import { deleteRawFiles, runCachePurge, scheduleCachePurge } from '../services/cachePurge';
+import { resumePendingCompositions } from '../services/pendingCompositions';
+import { composePipVideo } from '../native/videoPip';
+import { isForegroundServiceNotAllowed } from '../native/composerErrors';
+import { waitForForeground } from '../utils/appState';
 import i18n from '../i18n';
 
 import { INITIAL } from './types';
@@ -244,10 +249,56 @@ export class MultiCamController {
   // ----------------------------------------------------------- lifecycle ----
   async init(): Promise<void> {
     if (this.session != null || this.disposed) return;
+    // #261 : reprendre les compositions interrompues par la mort du process.
+    // Enfilée avant la purge (#255), qui ne touche de toute façon jamais aux
+    // orphelins ; la récupération manuelle (#244) exclut les bruts du journal.
+    this.resumeInterruptedCompositions();
     // #255 : bruts SAUVEGARDÉS lors des sessions précédentes (jamais les orphelins,
     // ni ceux de la session en cours). Avant toute capture.
     runCachePurge();
     await this.buildSession();
+  }
+
+  /**
+   * Reprend les compositions interrompues par la mort du process (#261).
+   * Enfile le travail dans la queue de traitements (processingCount visible
+   * dans l'UI) et notifie l'utilisateur du résultat.
+   */
+  private resumeInterruptedCompositions(): void {
+    this.enqueue(async () => {
+      const result = await resumePendingCompositions({
+        compose: composePipVideo,
+        persist: (uri) => saveToLibraryAsync(uri),
+        fileExists: (path) => {
+          try {
+            const f = new File(toFileUri(path));
+            return f.exists;
+          } catch {
+            return false;
+          }
+        },
+        listCache: () => Paths.cache.list(),
+        removeFile: (uri) => {
+          try {
+            const f = new File(uri);
+            if (f.exists) f.delete();
+          } catch {
+            // Fichier verrouillé ou disparu.
+          }
+        },
+        discardRaws: (paths) => {
+          deleteRawFiles(paths);
+        },
+        waitForeground: waitForForeground,
+        isFgsNotAllowed: isForegroundServiceNotAllowed,
+      });
+      if (result.resumed > 0) {
+        this.notify('success', i18n.t('notices.resumeRecovered'));
+      }
+      if (result.fallback > 0) {
+        this.notify('error', i18n.t('notices.resumeFallback'));
+      }
+    });
   }
 
   /** Suit l'orientation PHYSIQUE du téléphone (#174) via l'accéléromètre (même
