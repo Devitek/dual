@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.27.0](https://github.com/Devitek/dual/compare/v1.26.2...v1.27.0) (2026-12-23)
+
+
+### Features
+
+* **video:** resume interrupted compositions at app launch ([#275](https://github.com/Devitek/dual/issues/275)) ([7975797](https://github.com/Devitek/dual/commit/79757978ff0e65a113b5e9f7c7227b7c9e382152)), refs [#274](https://github.com/Devitek/dual/issues/274)
+
+
+### Bug Fixes
+
+* **video:** resume at most once per process and journal queued videos ([#288](https://github.com/Devitek/dual/issues/288)) ([8c500f2](https://github.com/Devitek/dual/commit/8c500f26c64122f39f0b64970804038c14239912)), refs [#287](https://github.com/Devitek/dual/issues/287)
+
 ## [1.26.2](https://github.com/Devitek/dual/compare/v1.26.1...v1.26.2) (2026-11-19)
 
 
