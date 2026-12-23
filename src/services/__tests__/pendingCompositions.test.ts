@@ -16,7 +16,9 @@ import {
   MAX_RETRIES,
   readPendingCompositions,
   removePendingComposition,
+  resetProcessResumeForTests,
   resumePendingCompositions,
+  resumePendingCompositionsOnce,
   type PendingDeps,
   type ResumeDeps,
 } from '../pendingCompositions';
@@ -349,5 +351,43 @@ describe('resumePendingCompositions', () => {
     const { resumeDeps } = fakeResumeDeps('NEW', null);
     const result = await resumePendingCompositions(resumeDeps);
     expect(result).toEqual({ resumed: 0, fallback: 0, skipped: 0 });
+  });
+});
+
+describe('resumePendingCompositionsOnce (écran recréé dans le même process)', () => {
+  beforeEach(() => resetProcessResumeForTests());
+
+  const blockingDeps = (compose: jest.Mock): ResumeDeps => ({
+    compose,
+    persist: jest.fn(async () => undefined),
+    fileExists: () => true,
+    listCache: () => [],
+    removeFile: jest.fn(),
+    discardRaws: jest.fn(),
+    waitForeground: jest.fn(async () => undefined),
+    isFgsNotAllowed: () => false,
+    journal: fakeDeps('courante', journalWith('ancienne')).deps,
+  });
+
+  it('reprise en cours : partagée, la vidéo est composée une seule fois', async () => {
+    let finish: (uri: string) => void = () => undefined;
+    const compose = jest.fn(() => new Promise<string>((resolve) => (finish = resolve)));
+    const deps = blockingDeps(compose);
+    const first = resumePendingCompositionsOnce(deps);
+    const second = resumePendingCompositionsOnce(deps);
+    finish('content://media/1');
+    expect((await first).resumed).toBe(1);
+    expect((await second).resumed).toBe(1);
+    expect(compose).toHaveBeenCalledTimes(1);
+  });
+
+  it('reprise terminée : un échec attend le prochain lancement, sans nouvel essai', async () => {
+    const compose = jest.fn(async () => {
+      throw new Error('échec');
+    });
+    const deps = blockingDeps(compose);
+    await resumePendingCompositionsOnce(deps);
+    expect(await resumePendingCompositionsOnce(deps)).toEqual({ resumed: 0, fallback: 0, skipped: 0 });
+    expect(compose).toHaveBeenCalledTimes(1);
   });
 });

@@ -32,7 +32,7 @@ import type {
 } from '../services/pipComposer';
 import { writeGpsToJpeg, type GpsCoords } from '../services/exifGps';
 import { deleteRawFiles, runCachePurge, scheduleCachePurge } from '../services/cachePurge';
-import { resumePendingCompositions } from '../services/pendingCompositions';
+import { resumePendingCompositionsOnce } from '../services/pendingCompositions';
 import { composePipVideo } from '../native/videoPip';
 import { isForegroundServiceNotAllowed } from '../native/composerErrors';
 import { waitForForeground } from '../utils/appState';
@@ -266,7 +266,7 @@ export class MultiCamController {
    */
   private resumeInterruptedCompositions(): void {
     this.enqueue(async () => {
-      const result = await resumePendingCompositions({
+      const result = await resumePendingCompositionsOnce({
         compose: composePipVideo,
         persist: (uri) => saveToLibraryAsync(uri),
         fileExists: (path) => {
