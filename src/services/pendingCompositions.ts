@@ -307,3 +307,30 @@ export async function resumePendingCompositions(deps: ResumeDeps): Promise<Resum
   }
   return result;
 }
+
+/** Reprise de ce process JS : une seule, partagée tant qu'elle tourne. */
+let processResume: Promise<ResumeResult> | null = null;
+let processResumeDone = false;
+
+/**
+ * Reprise au lancement, AU PLUS UNE FOIS par process JS. L'écran peut être recréé
+ * dans le même process (app retirée des récents pendant une composition, que le
+ * Foreground Service garde en vie, puis rouverte) : une seconde reprise composerait
+ * la même vidéo en double et supprimerait le fichier temporaire de la première.
+ *  - reprise en cours : renvoie la même promesse (le nouvel écran voit le
+ *    traitement et reçoit la notification) ;
+ *  - reprise terminée : rien à faire, les échecs attendent le prochain lancement.
+ */
+export function resumePendingCompositionsOnce(deps: ResumeDeps): Promise<ResumeResult> {
+  if (processResumeDone) return Promise.resolve({ resumed: 0, fallback: 0, skipped: 0 });
+  processResume ??= resumePendingCompositions(deps).finally(() => {
+    processResumeDone = true;
+  });
+  return processResume;
+}
+
+/** Tests uniquement. */
+export function resetProcessResumeForTests(): void {
+  processResume = null;
+  processResumeDone = false;
+}

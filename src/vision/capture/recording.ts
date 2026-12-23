@@ -42,29 +42,29 @@ function commitRecordingIfDone(ctx: CaptureContext): void {
   const canPip = secondaryPath != null && ctx.getVideoComposer() != null;
   // Durée estimée : figée MAINTENANT (avant la composition, qui peut être longue).
   const durationMs = ctx.getRecStartedAt() > 0 ? Date.now() - ctx.getRecStartedAt() : undefined;
+  const saveOriginals = mode === 'pip_plus_originals';
+  const composeOpts = {
+    layout,
+    corner,
+    inset,
+    watermark,
+    bitRate,
+    outputRatio,
+    boomerang,
+    boomerangGif,
+    saveOriginals,
+    orientation: recAgg.orientation,
+  };
+  // #261 : journal persistant dès la MISE EN FILE, pas au démarrage de la tâche : la
+  // file est sérialisée et une composition dure autant que le clip. Une vidéo encore
+  // en attente quand le process meurt doit être reprise elle aussi.
+  const journalId = wantPip && canPip ? addPendingComposition(primaryPath, secondaryPath!, composeOpts) : null;
   ctx.enqueue(async () => {
-    if (wantPip && canPip) {
-      const saveOriginals = mode === 'pip_plus_originals';
-      const composeOpts = {
-        layout,
-        corner,
-        inset,
-        watermark,
-        bitRate,
-        outputRatio,
-        boomerang,
-        boomerangGif,
-        saveOriginals,
-        orientation: recAgg.orientation,
-      };
+    if (journalId != null) {
       // Le composeur natif compose ET sauvegarde (Foreground Service) : URI galerie.
       // Le natif gère les dispositions (pip / côte-à-côte / haut-bas) + vignette libre.
       const compose = (): Promise<string> =>
         ctx.getVideoComposer()!(toFileUri(primaryPath), toFileUri(secondaryPath!), composeOpts);
-
-      // #261 : journal persistant AVANT la composition. Si le process meurt pendant,
-      // la reprise au lancement suivant relancera la composition.
-      const journalId = addPendingComposition(primaryPath, secondaryPath!, composeOpts);
 
       let savedPipUri: string;
       try {
