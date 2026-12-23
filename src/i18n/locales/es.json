@@ -208,7 +208,9 @@
     "fpsUnsupported": "60 fps no compatible aquí — se vuelve a 30.",
     "speedUnsupported": "Velocidad de captura no compatible: se vuelve al ajuste anterior.",
     "locationDenied": "Permiso de ubicación denegado: el geoetiquetado permanece desactivado.",
-    "noCamera": "No hay ninguna cámara disponible."
+    "noCamera": "No hay ninguna cámara disponible.",
+    "resumeRecovered": "Vídeo interrumpido recuperado",
+    "resumeFallback": "No se pudo reanudar el vídeo: originales guardados"
   },
   "intro": {
     "onboardTitle": "Bienvenido a TwinLens",

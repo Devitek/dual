@@ -3,6 +3,7 @@
 // Code extrait de MultiCamController.ts (issue #148, étape C) : déplacement pur,
 // aucune modification de logique.
 import { isForegroundServiceNotAllowed } from '../../native/composerErrors';
+import { addPendingComposition, removePendingComposition } from '../../services/pendingCompositions';
 import { waitForForeground } from '../../utils/appState';
 import { toFileUri } from '../../utils/fileSystem';
 import i18n from '../../i18n';
@@ -41,24 +42,30 @@ function commitRecordingIfDone(ctx: CaptureContext): void {
   const canPip = secondaryPath != null && ctx.getVideoComposer() != null;
   // Durée estimée : figée MAINTENANT (avant la composition, qui peut être longue).
   const durationMs = ctx.getRecStartedAt() > 0 ? Date.now() - ctx.getRecStartedAt() : undefined;
+  const saveOriginals = mode === 'pip_plus_originals';
+  const composeOpts = {
+    layout,
+    corner,
+    inset,
+    watermark,
+    bitRate,
+    outputRatio,
+    boomerang,
+    boomerangGif,
+    saveOriginals,
+    orientation: recAgg.orientation,
+  };
+  // #261 : journal persistant dès la MISE EN FILE, pas au démarrage de la tâche : la
+  // file est sérialisée et une composition dure autant que le clip. Une vidéo encore
+  // en attente quand le process meurt doit être reprise elle aussi.
+  const journalId = wantPip && canPip ? addPendingComposition(primaryPath, secondaryPath!, composeOpts) : null;
   ctx.enqueue(async () => {
-    if (wantPip && canPip) {
-      const saveOriginals = mode === 'pip_plus_originals';
+    if (journalId != null) {
       // Le composeur natif compose ET sauvegarde (Foreground Service) : URI galerie.
       // Le natif gère les dispositions (pip / côte-à-côte / haut-bas) + vignette libre.
       const compose = (): Promise<string> =>
-        ctx.getVideoComposer()!(toFileUri(primaryPath), toFileUri(secondaryPath!), {
-          layout,
-          corner,
-          inset,
-          watermark,
-          bitRate,
-          outputRatio,
-          boomerang,
-          boomerangGif,
-          saveOriginals,
-          orientation: recAgg.orientation,
-        });
+        ctx.getVideoComposer()!(toFileUri(primaryPath), toFileUri(secondaryPath!), composeOpts);
+
       let savedPipUri: string;
       try {
         try {
@@ -75,8 +82,12 @@ function commitRecordingIfDone(ctx: CaptureContext): void {
       } catch (error) {
         // Repli : la composition a échoué, on sauvegarde les deux originaux
         // plutôt que de perdre la vidéo (ils restaient orphelins dans le cache).
+        // L'entrée du journal n'est retirée qu'une fois les deux originaux en
+        // galerie : si la sauvegarde échoue, la reprise au lancement suivant
+        // s'en charge.
         const primaryUri = await ctx.persist(primaryPath);
         const secondaryUri = await ctx.persist(secondaryPath!);
+        removePendingComposition(journalId);
         ctx.pushCapture({ kind: 'video', primaryUri, secondaryUri, createdAt: Date.now(), durationMs });
         ctx.notify(
           'error',
@@ -84,6 +95,8 @@ function commitRecordingIfDone(ctx: CaptureContext): void {
         );
         return;
       }
+      // Composition réussie : retirer l'entrée du journal.
+      removePendingComposition(journalId);
       ctx.pushCapture({
         kind: 'video',
         primaryUri: savedPipUri,
