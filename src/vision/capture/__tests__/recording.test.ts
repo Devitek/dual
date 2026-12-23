@@ -2,6 +2,7 @@
 // au premier plan si Android refuse le service, repli sur les originaux sinon.
 import type { CameraVideoOutput } from 'react-native-vision-camera';
 
+import { addPendingComposition, removePendingComposition } from '../../../services/pendingCompositions';
 import { waitForForeground } from '../../../utils/appState';
 import type { MultiCamSnapshot } from '../../types';
 import type { ActiveRecorders, CaptureContext, RecordingAggregate } from '../context';
@@ -9,6 +10,10 @@ import { startRecording } from '../recording';
 
 jest.mock('../../../i18n', () => ({ __esModule: true, default: { t: (key: string) => key } }));
 jest.mock('../../../utils/appState', () => ({ waitForForeground: jest.fn() }));
+jest.mock('../../../services/pendingCompositions', () => ({
+  addPendingComposition: jest.fn(() => 'entree-1'),
+  removePendingComposition: jest.fn(),
+}));
 
 type FinishedCb = (filePath: string) => void;
 type ErrorCb = (error: Error) => void;
@@ -175,5 +180,24 @@ describe('finalisation vidéo', () => {
     );
     expect(ctx.notify).toHaveBeenCalledWith('error', 'notices.pipFallbackOriginals');
     expect(ctx.notify).not.toHaveBeenCalledWith('success', expect.anything());
+  });
+});
+
+describe('journal de reprise (#261)', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('note la vidéo dès la mise en file, avant que la tâche ne démarre', async () => {
+    const { record } = setup(jest.fn(async () => 'content://media/pip'));
+    const job = await record();
+    expect(addPendingComposition).toHaveBeenCalledTimes(1);
+    expect(removePendingComposition).not.toHaveBeenCalled();
+    await job();
+    expect(removePendingComposition).toHaveBeenCalledWith('entree-1');
+  });
+
+  it('ne note rien sans composeur (originaux sauvegardés directement)', async () => {
+    const { recordAndFinalize } = setup(null);
+    await recordAndFinalize();
+    expect(addPendingComposition).not.toHaveBeenCalled();
   });
 });

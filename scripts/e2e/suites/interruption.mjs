@@ -2,9 +2,10 @@
  * Interruptions d'un enregistrement vidéo (#243). Deux chemins de perte connus :
  *  1. Android refuse de démarrer la composition hors délai de grâce : rendu
  *     reproductible en forçant le délai à 0 (astuce de @the40n8, #244) : INT-06 ;
- *  2. le processus meurt PENDANT la composition : perte silencieuse, couverte
- *     par la reprise automatique (#261). INT-03 / INT-04 sont KNOWN d'ici là ;
- *     la récupération manuelle des bruts (#244) est INT-07.
+ *  2. le processus meurt PENDANT la composition : reprise automatique au
+ *     lancement suivant (#261), couverte par INT-03 et INT-04.
+ *  INT-07 vérifie que la reprise automatique (#261) et la récupération manuelle
+ *  (#244) ne proposent pas deux fois les mêmes bruts.
  */
 const RECORD_MS = 20000; // assez long pour que la composition dure quelques secondes
 
@@ -26,6 +27,26 @@ async function waitComposing(t, timeoutMs = 20000) {
     await t.dev.sleep(500);
   }
   throw new Error("la composition n'a jamais démarré");
+}
+
+/**
+ * Ouvre Réglages > Plus, lit le nombre de fichiers listés dans « Vidéos
+ * interrompues » (0 si aucun), puis referme. Indépendant de la langue : premier
+ * entier du texte d'état (« 2 fichiers trouvés (35 Mo) »), sinon 0.
+ */
+async function readInterruptedCount(t) {
+  await t.dev.ensureViewfinder();
+  await t.dev.tap('camera-settings-open');
+  await t.dev.tap('settings-more');
+  // La liste est calculée à l'ouverture : laisser le scan du cache se terminer.
+  await t.dev.sleep(1500);
+  const node = await t.dev.scrollUntil('more-recover-status');
+  const m = node.text.match(/\d+/);
+  t.dev.sh('input keyevent KEYCODE_BACK');
+  await t.dev.sleep(500);
+  t.dev.sh('input keyevent KEYCODE_BACK');
+  await t.dev.sleep(500);
+  return m ? Number(m[0]) : 0;
 }
 
 export default {
@@ -65,7 +86,6 @@ export default {
       id: 'INT-03',
       title: 'Arrêt normal puis arrêt forcé pendant la composition : vidéo reprise au lancement suivant',
       refs: ['#243', '#261'],
-      known: { issue: '#261', reason: 'pas de reprise automatique des compositions interrompues' },
       async run(t) {
         await recordThen(t, RECORD_MS);
         const stop = await t.dev.stopRecording();
@@ -82,7 +102,6 @@ export default {
       id: 'INT-04',
       title: 'Accueil puis arrêt forcé pendant la composition : vidéo reprise au lancement suivant',
       refs: ['#243', '#261'],
-      known: { issue: '#261', reason: 'pas de reprise automatique des compositions interrompues' },
       async run(t) {
         await recordThen(t, RECORD_MS);
         const leave = t.dev.deviceNowMs();
@@ -125,30 +144,28 @@ export default {
     },
     {
       id: 'INT-07',
-      title: 'Récupération manuelle des bruts orphelins (réglages, Vidéos interrompues)',
-      refs: ['#243', '#244'],
-      // Enregistre TOUS les bruts récupérables (y compris ceux des anciennes
-      // versions) puis les retire du cache : consomme le banc de test du téléphone.
-      tags: ['destructive'],
+      title: 'Vidéo reprise automatiquement : ses bruts ne sont pas proposés en récupération manuelle',
+      refs: ['#244', '#261'],
+      // Depuis #261, un arrêt forcé pendant la composition ne laisse plus d'orphelin :
+      // la vidéo est reprise au lancement suivant. On vérifie que la récupération
+      // manuelle (#244) ne propose pas ses bruts en plus. Compare le nombre de
+      // fichiers listés avant/après (le téléphone peut avoir d'anciens orphelins).
+      // Lecture seule : rien n'est enregistré depuis les réglages.
       async run(t) {
-        // Crée un orphelin : arrêt forcé pendant la composition (tant que #261 n'est pas livré).
+        const before = await readInterruptedCount(t);
+        t.log(`vidéos interrompues avant : ${before}`);
         await recordThen(t, RECORD_MS);
-        await t.dev.stopRecording();
+        const stop = await t.dev.stopRecording();
         await waitComposing(t);
         t.dev.forceStop();
+        t.log('arrêt forcé pendant la composition');
         await t.dev.sleep(2000);
         await t.dev.ensureViewfinder();
-        await t.dev.tap('camera-settings-open');
-        await t.dev.tap('settings-more');
-        await t.dev.scrollUntil('more-recover-recordings');
-        const since = t.dev.deviceNowMs();
-        await t.dev.tap('more-recover-recordings');
-        const first = await t.dev.waitMedia(since, { kind: 'video', timeoutMs: 120000 });
-        await t.dev.sleep(5000);
-        const saved = t.dev.mediaAddedSince(since);
-        t.log(`bruts récupérés : ${saved.length} (premier : ${first.name})`);
-        t.expect(saved.length >= 2, 'au moins les deux bruts (avant et arrière) récupérés');
-        t.dev.sh('input keyevent KEYCODE_BACK');
+        const media = await t.dev.waitMedia(stop, { kind: 'video', timeoutMs: 240000 });
+        t.log(`média repris : ${media.name}`);
+        const after = await readInterruptedCount(t);
+        t.log(`vidéos interrompues après : ${after}`);
+        t.expect(after <= before, 'les bruts de la vidéo reprise ne sont pas proposés en récupération manuelle');
       },
     },
   ],
