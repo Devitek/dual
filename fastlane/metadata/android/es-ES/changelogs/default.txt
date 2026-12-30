@@ -1,3 +1,3 @@
-Salir de la app mientras grabas ya no hace perder el vídeo: se finaliza cuando vuelves, o se conservan sus dos archivos originales.
-Nuevo: «Vídeos interrumpidos» (Más ajustes, Ayuda y diagnóstico) recupera en la galería las grabaciones sin terminar.
-Corrección: la app ya no acumula archivos temporales de tus fotos y vídeos.
+Nuevo: reanudación automática de los vídeos. Si el teléfono cierra la app antes de terminar el procesamiento, tu vídeo se finaliza solo la próxima vez que la abras.
+Si falla repetidamente, los dos archivos originales se guardan en la galería.
+Actualizaciones técnicas para mayor estabilidad.

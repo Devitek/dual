@@ -1,3 +1,3 @@
-Uscire dall'app durante una registrazione non fa più perdere il video: viene completato al tuo ritorno, oppure si conservano i due file originali.
-Novità: «Video interrotti» (Altre impostazioni, Aiuto e diagnostica) recupera nella galleria le registrazioni non completate.
-Correzione: l'app non accumula più file temporanei di foto e video.
+Novità: ripresa automatica dei video. Se il telefono chiude l'app prima della fine dell'elaborazione, il video viene completato da solo alla prossima apertura.
+Se l'operazione continua a fallire, i due file originali vengono salvati nella galleria.
+Aggiornamenti tecnici per una maggiore stabilità.
