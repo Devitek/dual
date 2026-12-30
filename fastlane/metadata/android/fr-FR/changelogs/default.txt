@@ -1,3 +1,3 @@
-Quitter l'app pendant un enregistrement ne fait plus perdre la vidéo : elle est finalisée dès votre retour, ou ses deux fichiers d'origine sont conservés.
-Nouveau : « Vidéos interrompues » (Autres réglages, Aide & diagnostic) récupère dans la galerie les enregistrements restés inachevés.
-Correction : l'app ne laisse plus s'accumuler les fichiers temporaires de vos photos et vidéos.
+Nouveau : reprise automatique des vidéos. Si l'app est fermée par le téléphone avant la fin du traitement, votre vidéo est finalisée toute seule à la prochaine ouverture.
+En cas d'échec répété, les deux fichiers d'origine sont enregistrés dans la galerie.
+Mises à jour techniques pour la stabilité.
